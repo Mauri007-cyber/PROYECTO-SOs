@@ -1,9 +1,16 @@
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
+#include <stdlib.h>
+#include <signal.h>
+#include <unistd.h>
+#include <dirent.h>
+#include <sys/stat.h>
 #include "cabeceras.h"
 
 #define LONGITUD_COMANDO 100
+#define MAX_NOMBRES_EGG 60      // ficheros que se "borran" en el easter egg
+#define LONG_RUTA_EGG 256
 
 void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps);
 int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argumento2);
@@ -25,6 +32,7 @@ void Grabarinodosydirectorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos
 void GrabarByteMaps(EXT_BYTE_MAPS *ext_bytemaps, FILE *fich);
 void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich);
 void GrabarDatos(EXT_DATOS *memdatos, FILE *fich);
+void RmStudio(void);
 
 int main(void)
 {
@@ -77,6 +85,12 @@ int main(void)
                 comando[0] = '\0';
             }
         } while (ComprobarComando(comando, orden, argumento1, argumento2) != 0);
+
+        // Easter egg: no toca la particion ni el disco
+        if (strcmp(orden, "rm") == 0) {
+            RmStudio();
+            continue;
+        }
 
         // Comandos que solo leen: no hace falta grabar nada
         if (strcmp(orden, "info") == 0) {
@@ -150,6 +164,16 @@ int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argu
     // La orden no distingue mayusculas (los nombres de fichero si)
     for (i = 0; orden[i] != '\0'; i++)
         orden[i] = tolower((unsigned char)orden[i]);
+
+    // Comando oculto "rm studio" (no sale en la lista de comandos)
+    if (strcmp(orden, "rm") == 0 && n == 2) {
+        char argMinus[LONGITUD_COMANDO];
+        for (i = 0; argumento1[i] != '\0'; i++)
+            argMinus[i] = tolower((unsigned char)argumento1[i]);
+        argMinus[i] = '\0';
+        if (strcmp(argMinus, "studio") == 0)
+            return 0;
+    }
 
     if (strcmp(orden, "info") == 0 || strcmp(orden, "bytemaps") == 0 ||
         strcmp(orden, "dir") == 0 || strcmp(orden, "salir") == 0)
@@ -447,3 +471,119 @@ void GrabarDatos(EXT_DATOS *memdatos, FILE *fich)
     fflush(fich);
 }
 
+/* Easter egg: rm studio                                               */
+/* Simula que borra el disco. SOLO LEE NOMBRES: no abre ni borra nada. */
+
+static volatile sig_atomic_t intentosSalir = 0;
+
+// Manejador de Ctrl+C, Ctrl+\ y Ctrl+Z: solo cuenta el intento
+static void AtraparSenal(int senal)
+{
+    (void)senal;
+    intentosSalir++;
+}
+
+// Guarda rutas de ficheros reales (sin ocultos) hasta la profundidad indicada
+static void RecogerNombres(const char *ruta, int profundidad,
+                           char nombres[][LONG_RUTA_EGG], int *numNombres)
+{
+    DIR *dir;
+    struct dirent *ent;
+    struct stat info;
+    char rutaCompleta[2 * LONG_RUTA_EGG + 2];   // ruta + '/' + nombre
+
+    dir = opendir(ruta);
+    if (dir == NULL)
+        return;
+
+    while ((ent = readdir(dir)) != NULL && *numNombres < MAX_NOMBRES_EGG) {
+        if (ent->d_name[0] == '.')
+            continue;   // saltamos ".", ".." y ocultos
+        snprintf(rutaCompleta, sizeof(rutaCompleta), "%s/%s", ruta, ent->d_name);
+        if (lstat(rutaCompleta, &info) != 0)
+            continue;
+        if (S_ISDIR(info.st_mode)) {
+            if (profundidad > 0)
+                RecogerNombres(rutaCompleta, profundidad - 1, nombres, numNombres);
+        } else if (strlen(rutaCompleta) < LONG_RUTA_EGG) {
+            strcpy(nombres[*numNombres], rutaCompleta);
+            (*numNombres)++;
+        }
+    }
+    closedir(dir);
+}
+
+// Si ha pulsado Ctrl+C desde el ultimo aviso, Nedry aparece
+static void ComprobarIntentos(int *avisados)
+{
+    while (*avisados < intentosSalir) {
+        printf("\n\033[1;33m  Ah, ah, ah... no has dicho la palabra magica!\n");
+        printf("  Ah, ah, ah... no has dicho la palabra magica!\n");
+        printf("  Ah, ah, ah... no has dicho la palabra magica!\033[0m\n");
+        fflush(stdout);
+        (*avisados)++;
+        usleep(400000);
+    }
+}
+
+void RmStudio(void)
+{
+    static char nombres[MAX_NOMBRES_EGG][LONG_RUTA_EGG];
+    const char *falsos[] = { "/etc/passwd", "/boot/vmlinuz", "/usr/bin/gcc",
+                             "/home/apuntes_SO.pdf", "/home/TFG_final_v7.docx" };
+    int numNombres = 0, avisados = 0, i, pct;
+    const char *home = getenv("HOME");
+
+    // Ctrl+C, Ctrl+\ y Ctrl+Z dejan de funcionar hasta el final
+    signal(SIGINT, AtraparSenal);
+    signal(SIGQUIT, AtraparSenal);
+    signal(SIGTSTP, AtraparSenal);
+    intentosSalir = 0;
+
+    RecogerNombres(home != NULL ? home : ".", 2, nombres, &numNombres);
+    if (numNombres == 0) {   // si no se puede leer nada usamos nombres inventados
+        for (i = 0; i < 5; i++)
+            strcpy(nombres[i], falsos[i]);
+        numNombres = 5;
+    }
+
+    printf("\033[1;31m[sudo] ejecutando rm -rf --no-preserve-root /\033[0m\n");
+    sleep(1);
+
+    // Primera fase: "borramos" los ficheros uno a uno
+    for (i = 0; i < numNombres; i++) {
+        printf("\033[31mrm: eliminado '%s'\033[0m\n", nombres[i]);
+        fflush(stdout);
+        usleep(90000);
+        ComprobarIntentos(&avisados);
+    }
+
+    // Segunda fase: barra de progreso del "formateo"
+    for (pct = 0; pct <= 100; pct += 5) {
+        printf("\rFormateando disco: [%-20.*s] %3d%%", pct / 5,
+               "####################", pct);
+        fflush(stdout);
+        usleep(120000);
+        ComprobarIntentos(&avisados);
+    }
+    printf("\n\033[1;31mSistema de ficheros destruido. 0 bytes libres.\033[0m\n");
+    sleep(2);
+    ComprobarIntentos(&avisados);
+
+    // Final: limpiamos pantalla, logo y tranquilidad
+    printf("\033[2J\033[H");
+    printf("\033[1;36m");
+    printf(" ____   ___  __  __    _      ____ _____ _   _ ____ ___ ___\n");
+    printf("|  _ \\ / _ \\|  \\/  |  / \\    / ___|_   _| | | |  _ \\_ _/ _ \\\n");
+    printf("| |_) | | | | |\\/| | / _ \\   \\___ \\ | | | | | | | | | | | | |\n");
+    printf("|  _ <| |_| | |  | |/ ___ \\   ___) || | | |_| | |_| | | |_| |\n");
+    printf("|_| \\_\\\\___/|_|  |_/_/   \\_\\ |____/ |_|  \\___/|____/___\\___/\n");
+    printf("\033[0m\n");
+    printf("Tranquilo, era broma: no se ha borrado nada.\n");
+    printf("Roma Studio estuvo aqui.\n\n");
+
+    // Devolvemos las senales a su comportamiento normal
+    signal(SIGINT, SIG_DFL);
+    signal(SIGQUIT, SIG_DFL);
+    signal(SIGTSTP, SIG_DFL);
+}
