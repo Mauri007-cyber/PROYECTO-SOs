@@ -339,9 +339,79 @@ int Copiar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
            EXT_BYTE_MAPS *ext_bytemaps, EXT_SIMPLE_SUPERBLOCK *ext_superblock,
            EXT_DATOS *memdatos, char *nombreorigen, char *nombredestino, FILE *fich)
 {
-    // Pendiente
-    printf("ERROR: copy todavia no implementado\n");
-    return -1;
+    int orig, entrada, inodonuevo, i, bloque, nbloques, libres;
+    EXT_SIMPLE_INODE *io, *id;
+
+    (void)fich;   // parametro del esqueleto: la grabacion se hace en main
+
+    orig = BuscaFich(directorio, inodos, nombreorigen);
+    if (orig < 0) {
+        printf("ERROR: Fichero %s no encontrado\n", nombreorigen);
+        return -1;
+    }
+    if (BuscaFich(directorio, inodos, nombredestino) >= 0) {
+        printf("ERROR: El fichero %s ya existe\n", nombredestino);
+        return -1;
+    }
+    io = &inodos->blq_inodos[directorio[orig].dir_inodo];
+
+    // Cuantos bloques ocupa el origen
+    nbloques = 0;
+    while (nbloques < MAX_NUMS_BLOQUE_INODO && io->i_nbloque[nbloques] != NULL_BLOQUE)
+        nbloques++;
+
+    // Comprobamos antes de tocar nada que hay sitio para la copia
+    libres = 0;
+    for (i = PRIM_BLOQUE_DATOS; i < MAX_BLOQUES_PARTICION; i++)
+        if (ext_bytemaps->bmap_bloques[i] == 0)
+            libres++;
+    if (libres < nbloques) {
+        printf("ERROR: no hay bloques libres suficientes\n");
+        return -1;
+    }
+
+    // Primera entrada libre del directorio
+    for (entrada = 1; entrada < MAX_FICHEROS; entrada++)
+        if (directorio[entrada].dir_inodo == NULL_INODO)
+            break;
+    if (entrada == MAX_FICHEROS) {
+        printf("ERROR: el directorio esta lleno\n");
+        return -1;
+    }
+
+    // Primer inodo libre
+    for (inodonuevo = 0; inodonuevo < MAX_INODOS; inodonuevo++)
+        if (ext_bytemaps->bmap_inodos[inodonuevo] == 0)
+            break;
+    if (inodonuevo == MAX_INODOS) {
+        printf("ERROR: no hay inodos libres\n");
+        return -1;
+    }
+
+    // Preparamos el inodo destino
+    id = &inodos->blq_inodos[inodonuevo];
+    id->size_fichero = io->size_fichero;
+    for (i = 0; i < MAX_NUMS_BLOQUE_INODO; i++)
+        id->i_nbloque[i] = NULL_BLOQUE;
+    ext_bytemaps->bmap_inodos[inodonuevo] = 1;
+    ext_superblock->s_free_inodes_count--;
+
+    // Un bloque libre nuevo por cada bloque del origen, copiando el contenido
+    for (i = 0; i < nbloques; i++) {
+        bloque = PRIM_BLOQUE_DATOS;
+        while (ext_bytemaps->bmap_bloques[bloque] != 0)
+            bloque++;
+        ext_bytemaps->bmap_bloques[bloque] = 1;
+        ext_superblock->s_free_blocks_count--;
+        id->i_nbloque[i] = bloque;
+        memcpy(&memdatos[bloque - PRIM_BLOQUE_DATOS],
+               &memdatos[io->i_nbloque[i] - PRIM_BLOQUE_DATOS], SIZE_BLOQUE);
+    }
+
+    // Entrada nueva en el directorio
+    strcpy(directorio[entrada].dir_nfich, nombredestino);
+    directorio[entrada].dir_inodo = inodonuevo;
+    return 0;
 }
 
 /* Escritura en particion.bin                                          */
