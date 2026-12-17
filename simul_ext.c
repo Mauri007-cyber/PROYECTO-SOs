@@ -186,25 +186,62 @@ int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argu
 /* Comandos de consulta                                                */
 void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup)
 {
-    // Pendiente
+    printf("Bloque %u Bytes\n", psup->s_block_size);
+    printf("inodos particion = %u\n", psup->s_inodes_count);
+    printf("inodos libres = %u\n", psup->s_free_inodes_count);
+    printf("Bloques particion = %u\n", psup->s_blocks_count);
+    printf("Bloques libres = %u\n", psup->s_free_blocks_count);
+    printf("Primer bloque de datos = %u\n", psup->s_first_data_block);
 }
 
 void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps)
 {
-    // Pendiente
+    int i;
+
+    printf("Inodos :");
+    for (i = 0; i < MAX_INODOS; i++)
+        printf("%d ", ext_bytemaps->bmap_inodos[i]);
+    printf("\n");
+
+    printf("Bloques [0-24] :");
+    for (i = 0; i < 25; i++)
+        printf("%d ", ext_bytemaps->bmap_bloques[i]);
+    printf("\n");
 }
 
 // Devuelve la posicion en el directorio del fichero, o -1 si no existe.
 // La entrada 0 es el directorio raiz ('.'), asi que se empieza en la 1.
 int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombre)
 {
-    // Pendiente
+    int i;
+
+    (void)inodos;   // parametro del esqueleto, no se usa
+
+    for (i = 1; i < MAX_FICHEROS; i++) {
+        if (directorio[i].dir_inodo != NULL_INODO &&
+            strcmp(directorio[i].dir_nfich, nombre) == 0)
+            return i;
+    }
     return -1;
 }
 
 void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos)
 {
-    // Pendiente
+    int i, j;
+    EXT_SIMPLE_INODE *ino;
+
+    for (i = 1; i < MAX_FICHEROS; i++) {
+        if (directorio[i].dir_inodo == NULL_INODO)
+            continue;
+        ino = &inodos->blq_inodos[directorio[i].dir_inodo];
+        printf("%-16s tamaño:%-6u inodo:%u bloques:",
+               directorio[i].dir_nfich, ino->size_fichero, directorio[i].dir_inodo);
+        for (j = 0; j < MAX_NUMS_BLOQUE_INODO; j++) {
+            if (ino->i_nbloque[j] != NULL_BLOQUE)
+                printf(" %u", ino->i_nbloque[j]);
+        }
+        printf("\n");
+    }
 }
 
 /* Comandos que modifican la particion                                 */
