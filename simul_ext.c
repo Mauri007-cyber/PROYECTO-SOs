@@ -250,9 +250,18 @@ void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos)
 int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
               char *nombreantiguo, char *nombrenuevo)
 {
-    // Pendiente
-    printf("ERROR: rename todavia no implementado\n");
-    return -1;
+    int pos = BuscaFich(directorio, inodos, nombreantiguo);
+
+    if (pos < 0) {
+        printf("ERROR: Fichero %s no encontrado\n", nombreantiguo);
+        return -1;
+    }
+    if (BuscaFich(directorio, inodos, nombrenuevo) >= 0) {
+        printf("ERROR: El fichero %s ya existe\n", nombrenuevo);
+        return -1;
+    }
+    strcpy(directorio[pos].dir_nfich, nombrenuevo);
+    return 0;
 }
 
 // Junta los bloques del fichero en un unico string y lo imprime
