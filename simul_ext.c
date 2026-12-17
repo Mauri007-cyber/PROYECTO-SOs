@@ -268,9 +268,35 @@ int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
 int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
              EXT_DATOS *memdatos, char *nombre)
 {
-    // Pendiente
-    printf("ERROR: imprimir todavia no implementado\n");
-    return -1;
+    char texto[MAX_NUMS_BLOQUE_INODO * SIZE_BLOQUE + 1];
+    EXT_SIMPLE_INODE *ino;
+    int pos, i, nbloques = 0;
+    unsigned int fin;
+
+    pos = BuscaFich(directorio, inodos, nombre);
+    if (pos < 0) {
+        printf("ERROR: Fichero %s no encontrado\n", nombre);
+        return -1;
+    }
+    ino = &inodos->blq_inodos[directorio[pos].dir_inodo];
+
+    for (i = 0; i < MAX_NUMS_BLOQUE_INODO; i++) {
+        if (ino->i_nbloque[i] == NULL_BLOQUE)
+            break;
+        // memdatos empieza en el bloque 4, por eso se resta PRIM_BLOQUE_DATOS
+        memcpy(texto + nbloques * SIZE_BLOQUE,
+               memdatos[ino->i_nbloque[i] - PRIM_BLOQUE_DATOS].dato, SIZE_BLOQUE);
+        nbloques++;
+    }
+
+    // El texto termina donde indica el tamaño del fichero
+    fin = ino->size_fichero;
+    if (fin > (unsigned int)nbloques * SIZE_BLOQUE)
+        fin = nbloques * SIZE_BLOQUE;
+    texto[fin] = '\0';
+
+    puts(texto);
+    return 0;
 }
 
 // Libera inodo, bloques y entrada de directorio. Los datos no se borran.
