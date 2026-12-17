@@ -137,10 +137,50 @@ int main(void)
 // Separa la linea en orden y hasta dos argumentos.
 int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argumento2)
 {
-    // Pendiente: por ahora solo separamos la orden
+    int n, i;
+
+    orden[0] = '\0';
     argumento1[0] = '\0';
     argumento2[0] = '\0';
-    return sscanf(strcomando, "%99s", orden) == 1 ? 0 : 1;
+
+    n = sscanf(strcomando, "%99s %99s %99s", orden, argumento1, argumento2);
+    if (n < 1)
+        return 1;   // linea vacia: volvemos a mostrar el prompt sin error
+
+    // La orden no distingue mayusculas (los nombres de fichero si)
+    for (i = 0; orden[i] != '\0'; i++)
+        orden[i] = tolower((unsigned char)orden[i]);
+
+    if (strcmp(orden, "info") == 0 || strcmp(orden, "bytemaps") == 0 ||
+        strcmp(orden, "dir") == 0 || strcmp(orden, "salir") == 0)
+        return 0;
+
+    if (strcmp(orden, "imprimir") == 0 || strcmp(orden, "remove") == 0) {
+        if (n < 2) {
+            printf("ERROR: falta el nombre del fichero (uso: %s fichero)\n", orden);
+            return 1;
+        }
+        if (strlen(argumento1) >= LEN_NFICH) {
+            printf("ERROR: nombre demasiado largo (maximo %d caracteres)\n", LEN_NFICH - 1);
+            return 1;
+        }
+        return 0;
+    }
+
+    if (strcmp(orden, "rename") == 0 || strcmp(orden, "copy") == 0) {
+        if (n < 3) {
+            printf("ERROR: faltan argumentos (uso: %s origen destino)\n", orden);
+            return 1;
+        }
+        if (strlen(argumento1) >= LEN_NFICH || strlen(argumento2) >= LEN_NFICH) {
+            printf("ERROR: nombre demasiado largo (maximo %d caracteres)\n", LEN_NFICH - 1);
+            return 1;
+        }
+        return 0;
+    }
+
+    printf("ERROR: Comando ilegal [bytemaps,copy,dir,info,imprimir,rename,remove,salir]\n");
+    return 1;
 }
 
 /* Comandos de consulta                                                */
@@ -211,21 +251,31 @@ int Copiar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
 
 void Grabarinodosydirectorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, FILE *fich)
 {
-    // Pendiente
+    fseek(fich, 2 * SIZE_BLOQUE, SEEK_SET);
+    fwrite(inodos, SIZE_BLOQUE, 1, fich);
+    fseek(fich, 3 * SIZE_BLOQUE, SEEK_SET);
+    fwrite(directorio, sizeof(EXT_ENTRADA_DIR), MAX_FICHEROS, fich);
+    fflush(fich);
 }
 
 void GrabarByteMaps(EXT_BYTE_MAPS *ext_bytemaps, FILE *fich)
 {
-    // Pendiente
+    fseek(fich, 1 * SIZE_BLOQUE, SEEK_SET);
+    fwrite(ext_bytemaps, SIZE_BLOQUE, 1, fich);
+    fflush(fich);
 }
 
 void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich)
 {
-    // Pendiente
+    fseek(fich, 0, SEEK_SET);
+    fwrite(ext_superblock, SIZE_BLOQUE, 1, fich);
+    fflush(fich);
 }
 
 void GrabarDatos(EXT_DATOS *memdatos, FILE *fich)
 {
-    // Pendiente
+    fseek(fich, PRIM_BLOQUE_DATOS * SIZE_BLOQUE, SEEK_SET);
+    fwrite(memdatos, SIZE_BLOQUE, MAX_BLOQUES_DATOS, fich);
+    fflush(fich);
 }
 
