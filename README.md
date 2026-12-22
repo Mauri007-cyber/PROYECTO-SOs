@@ -41,6 +41,7 @@ gcc -Wall -o simul_ext simul_ext.c
 | `remove fichero` | Borra un fichero (libera inodo, bloques y entrada) |
 | `copy origen destino` | Copia un fichero en un inodo y bloques nuevos |
 | `salir` | Graba la partición y termina |
+| `rm studio` | Easter egg a probar antes de leer el codigo |
 
 La orden no distingue mayúsculas; los nombres de fichero sí. Los nombres tienen como máximo 16 caracteres.
 
@@ -51,4 +52,3 @@ La orden no distingue mayúsculas; los nombres de fichero sí. Los nombres tiene
 - `particion.bin`: partición de prueba (proporcionada)
 - `Memoria_Proyecto_SSOO.pdf`: memoria del proyecto
 
-PD: no todos los comandos salen en la lista.
