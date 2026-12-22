@@ -4,7 +4,7 @@ Proyecto de Sistemas Operativos · Grado en Ingeniería del Software · U-TAD ·
 
 **Estudiantes:** Rodrigo Álamo Gonzalo · Mauricio Mero Medina
 
-**Vídeo explicativo:** [pendiente: pegar aquí el enlace]
+**Vídeo explicativo:** https://youtu.be/XoMkqX6xTKw
 
 ## Qué hace
 
