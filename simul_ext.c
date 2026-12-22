@@ -579,8 +579,8 @@ void RmStudio(void)
     printf("|  _ <| |_| | |  | |/ ___ \\   ___) || | | |_| | |_| | | |_| |\n");
     printf("|_| \\_\\\\___/|_|  |_/_/   \\_\\ |____/ |_|  \\___/|____/___\\___/\n");
     printf("\033[0m\n");
-    printf("Tranquilo, era broma: no se ha borrado nada.\n");
-    printf("Roma Studio estuvo aqui.\n\n");
+    printf("Tranquilo, era bait: no se ha borrado nada (o eso parece).\n");
+    printf("ROMA Studio estuvo aqui.\n\n");
 
     // Devolvemos las senales a su comportamiento normal
     signal(SIGINT, SIG_DFL);
